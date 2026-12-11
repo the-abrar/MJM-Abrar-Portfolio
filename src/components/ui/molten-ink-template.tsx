@@ -640,7 +640,9 @@ const CSS =
   ".mit-script{font-family:Caveat,'Segoe Script','Brush Script MT',cursive;font-weight:700;font-size:clamp(70px,15.5vw,260px);letter-spacing:-.02em;line-height:.7;padding:0 .14em;margin:0 -.14em;-webkit-mask-image:linear-gradient(90deg,#000 var(--w,0%),transparent calc(var(--w,0%) + 6%));mask-image:linear-gradient(90deg,#000 var(--w,0%),transparent calc(var(--w,0%) + 6%))}" +
   ".mit-tag{margin:calc(clamp(64px,15vw,250px) * .26 + 8px) 0 0;font-size:clamp(15px,1.25vw,20px);font-weight:600;letter-spacing:.04em;line-height:1.4;max-width:440px;text-transform:uppercase;opacity:.78}" +
   ".mit-inkc{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:block}" +
-  ".mit-gadget{position:absolute;left:48%;bottom:0;top:auto !important;transform:translateX(-50%);height:72vh !important;width:auto !important;max-width:none !important;max-height:none !important;object-fit:contain;object-position:bottom center;z-index:2;pointer-events:none}" +
+  ".mit-gadget-wrap{position:absolute;left:48%;bottom:0;top:auto !important;transform:translateX(-50%);height:72vh !important;width:auto !important;max-width:none !important;max-height:none !important;z-index:2;pointer-events:none}" +
+  ".mit-gadget{position:relative;width:100%;height:100%;object-fit:contain;object-position:bottom center;display:block}" +
+  ".mit-gadget-blur{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom center;filter:blur(16px);opacity:0;pointer-events:none;z-index:1}" +
   ".mit-cue{position:absolute;z-index:3;left:50%;bottom:4%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:9px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}" +
   ".mit-reel{position:relative;height:200svh}" +
   ".mit-reel-pin{position:sticky;top:0;height:100svh;display:flex;align-items:center;justify-content:center;overflow:hidden}" +
@@ -699,7 +701,7 @@ const CSS =
   ".mit-foot-pill:hover{background:#f6d400;color:#0d0d0d;border-color:#f6d400}" +
   ".mit-foot-pill:focus-visible{outline:2px solid #f6d400;outline-offset:3px}" +
   "@media (max-width:900px){.mit-foot-row{grid-template-columns:1fr}.mit-foot-row > :last-child{justify-self:start}}" +
-  "@media (max-width:720px){.mit-grid{grid-template-columns:1fr}.mit-pills{display:none}.mit-manifesto span:first-child i{padding-left:0}.mit-gadget{height:56vh !important}}" +
+  "@media (max-width:720px){.mit-grid{grid-template-columns:1fr}.mit-pills{display:none}.mit-manifesto span:first-child i{padding-left:0}.mit-gadget-wrap{height:56vh !important}.mit-gadget-blur{filter:blur(8px)}}" +
   "@media (max-width:720px) and (orientation:portrait){.mit-head{top:13%}.mit-name{font-size:24vw}.mit-script{font-size:25vw}.mit-mark{flex-wrap:wrap;row-gap:0}.mit-name{line-height:1.22}.mit-script{line-height:1.28}.mit-tag{margin-top:calc(24vw * .12 + 8px)}}" +
   "@media (prefers-reduced-motion:reduce){.mit-card img{transition:none}.mit-marquee-track{animation:none}}"
 
@@ -739,7 +741,11 @@ export function MoltenInkTemplate({
   const inkRef = React.useRef(null as HTMLCanvasElement | null)
   const nameRef = React.useRef(null as HTMLSpanElement | null)
   const scriptRef = React.useRef(null as HTMLSpanElement | null)
+  const markRef = React.useRef(null as HTMLHeadingElement | null)
+  const tagRef = React.useRef(null as HTMLParagraphElement | null)
   const gadgetRef = React.useRef(null as HTMLImageElement | null)
+  const gadgetWrapRef = React.useRef(null as HTMLDivElement | null)
+  const gadgetBlurRef = React.useRef(null as HTMLImageElement | null)
   const reelRef = React.useRef(null as HTMLElement | null)
   const reelCardRef = React.useRef(null as HTMLDivElement | null)
   const reelImgRef = React.useRef(null as HTMLImageElement | null)
@@ -887,6 +893,67 @@ export function MoltenInkTemplate({
     }
     window.addEventListener("pointermove", onMove, { passive: true })
 
+    // ---- hero photo scroll transition (blur + scale + lift + dim) ----
+    const onScroll = () => {
+      if (scrollRaf || still) return
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0
+        const wrap = gadgetWrapRef.current
+        const heroEl = heroRef.current
+        if (!wrap || !heroEl) return
+        const rect = heroEl.getBoundingClientRect()
+        const heroH = Math.max(1, rect.height || window.innerHeight)
+        const p = clamp01(window.scrollY / heroH)
+        const inView = rect.bottom > 0 && rect.top < window.innerHeight
+        if (!inView) return
+        const bp = p < 0.1 ? 0 : clamp01((p - 0.1) / 0.9)
+        const s = 1 + 0.06 * p
+        const ty = -40 * p
+        const op = 1 - 0.65 * p
+        wrap.style.transform = `translateX(-50%) translateY(${ty}px) scale(${s.toFixed(4)})`
+        wrap.style.opacity = op.toFixed(3)
+        const blur = gadgetBlurRef.current
+        if (blur) blur.style.opacity = bp.toFixed(3)
+        const mark = markRef.current
+        const tag = tagRef.current
+        const tp = clamp01(p / 0.8)
+        if (mark) {
+          mark.style.transform = `translateY(${-60 * tp}px)`
+          mark.style.opacity = (1 - tp).toFixed(3)
+        }
+        if (tag) tag.style.opacity = clamp01(1 - p / 0.4).toFixed(3)
+        const reel = reelRef.current
+        if (reel) {
+          const ov = reel.style
+          if (p <= 1) {
+            if (!reel.dataset.ovl) {
+              reel.dataset.ovl = "1"
+              ov.position = "fixed"
+              ov.left = "0"
+              ov.width = "100%"
+              ov.top = "0"
+              ov.zIndex = "4"
+              ov.borderRadius = "30px 30px 0 0"
+              ov.overflow = "hidden"
+            }
+            ov.transform = `translateY(${heroH * (1 - p)}px)`
+          } else if (reel.dataset.ovl) {
+            delete reel.dataset.ovl
+            ov.position = ""
+            ov.left = ""
+            ov.width = ""
+            ov.top = ""
+            ov.zIndex = ""
+            ov.borderRadius = ""
+            ov.overflow = ""
+            ov.transform = ""
+          }
+        }
+      })
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    onScroll()
+
     // ---- trails ----
     const heroTrail: Blob[] = []
     const footTrail: Blob[] = []
@@ -936,6 +1003,7 @@ export function MoltenInkTemplate({
 
     let raf = 0
     let wander = 0
+    let scrollRaf = 0
     let swooshU = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
@@ -1146,8 +1214,10 @@ export function MoltenInkTemplate({
     return () => {
       alive = false
       cancelAnimationFrame(raf)
+      cancelAnimationFrame(scrollRaf)
       ro.disconnect()
       window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("scroll", onScroll)
       // the contexts are left alive on purpose: a remount (React runs effects
       // twice in development) gets the same canvas back and must reuse them
       for (const g of [lg, inkGl, worksGl, footGl]) if (g && g.tex) g.gl.deleteTexture(g.tex)
@@ -1178,7 +1248,7 @@ export function MoltenInkTemplate({
           </div>
         </nav>
         <div className="mit-head">
-        <h1 className="mit-mark" aria-label={name + " " + script}>
+        <h1 ref={markRef} className="mit-mark" aria-label={name + " " + script}>
           <span ref={nameRef} className="mit-name" aria-hidden="true">
             {name}
           </span>
@@ -1186,10 +1256,13 @@ export function MoltenInkTemplate({
             {script}
           </span>
         </h1>
-        <p className="mit-tag">{tagline}</p>
+        <p ref={tagRef} className="mit-tag">{tagline}</p>
         </div>
         <canvas ref={inkRef} className="mit-inkc" aria-hidden="true" />
-        <img ref={gadgetRef} className="mit-gadget" src="/hero.png" alt="" width={560} height={895} style={{ opacity: 0 }} />
+        <div ref={gadgetWrapRef} className="mit-gadget-wrap">
+          <img ref={gadgetRef} className="mit-gadget" src="/hero.png" alt="" width={560} height={895} style={{ opacity: 0 }} />
+          <img ref={gadgetBlurRef} className="mit-gadget-blur" src="/hero.png" alt="" width={560} height={895} />
+        </div>
         <div className="mit-cue" aria-hidden="true">
           <svg width="40" height="70" viewBox="0 0 40 70">
             <line x1="20" y1="0" x2="20" y2="44" stroke="#0d0d0d" strokeWidth="2" strokeDasharray="2 5" strokeLinecap="round" />
