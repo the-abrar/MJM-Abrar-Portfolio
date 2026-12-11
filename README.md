@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/header.svg" alt="Abrar portfolio: full-stack developer" width="100%" />
+<img src="assets/header.svg" alt="Abrar portfolio: full-stack developer" width="100%" />
 </p>
 
 <p align="center">
