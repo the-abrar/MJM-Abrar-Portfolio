@@ -894,6 +894,7 @@ export function MoltenInkTemplate({
     window.addEventListener("pointermove", onMove, { passive: true })
 
     // ---- hero photo scroll transition (blur + scale + lift + dim) ----
+    let scrollRaf = 0
     const onScroll = () => {
       if (scrollRaf || still) return
       scrollRaf = requestAnimationFrame(() => {
@@ -922,33 +923,6 @@ export function MoltenInkTemplate({
           mark.style.opacity = (1 - tp).toFixed(3)
         }
         if (tag) tag.style.opacity = clamp01(1 - p / 0.4).toFixed(3)
-        const reel = reelRef.current
-        if (reel) {
-          const ov = reel.style
-          if (p <= 1) {
-            if (!reel.dataset.ovl) {
-              reel.dataset.ovl = "1"
-              ov.position = "fixed"
-              ov.left = "0"
-              ov.width = "100%"
-              ov.top = "0"
-              ov.zIndex = "4"
-              ov.borderRadius = "30px 30px 0 0"
-              ov.overflow = "hidden"
-            }
-            ov.transform = `translateY(${heroH * (1 - p)}px)`
-          } else if (reel.dataset.ovl) {
-            delete reel.dataset.ovl
-            ov.position = ""
-            ov.left = ""
-            ov.width = ""
-            ov.top = ""
-            ov.zIndex = ""
-            ov.borderRadius = ""
-            ov.overflow = ""
-            ov.transform = ""
-          }
-        }
       })
     }
     window.addEventListener("scroll", onScroll, { passive: true })
@@ -1003,7 +977,6 @@ export function MoltenInkTemplate({
 
     let raf = 0
     let wander = 0
-    let scrollRaf = 0
     let swooshU = 0
     const frame = () => {
       raf = requestAnimationFrame(frame)
